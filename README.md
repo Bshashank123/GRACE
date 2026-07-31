@@ -17,7 +17,7 @@ graph TD
     DFA -->|Reorder Requisitions| CELA[3. CELA — Carbon & Logistics Agent]
     CELA -->|Low-Carbon Vendors| PVA[4. PVA — Procurement Vendor Agent]
     PVA -->|Purchase Orders| Discord[Discord Vendor Servers]
-    IMA -->|Near-Expiry Alert (<3 Days)| FRA[5. FRA — Food Rescue Agent]
+    IMA -->|"Near-Expiry Alert (under 3 Days)"| FRA[5. FRA — Food Rescue Agent]
     FRA -->|Menu Specials / Food Bank| ZeroWaste[Zero-Landfill Diverted]
 ```
 
