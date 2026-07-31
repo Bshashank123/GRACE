@@ -56,7 +56,8 @@ def draft_order_message(state: ProcurementState) -> ProcurementState:
     event_type = "drafted"
     note = f"Drafted initial order for {qty} {item_name}"
     
-    if os.getenv("GROQ_API_KEY") or os.getenv("GEMINI_API_KEY") or os.getenv("OPENAI_API_KEY"):
+    api_key = os.getenv("GROQ_API_KEY")
+    if api_key and api_key.strip() and not api_key.startswith("your_"):
         prompt_type = "initial purchase order" if round_num == 0 else f"renegotiation (round {round_num})"
         sys_prompt = "You are GRACE, an AI procurement agent for a restaurant. Write a concise, professional, friendly Discord message to a vendor."
         user_prompt = (
@@ -185,34 +186,28 @@ def parse_vendor_reply(state: ProcurementState) -> ProcurementState:
 
     # 2. Rule-based Fast NLP Fallback if Groq API key is missing or call fails
     if not parsed:
-        affirmative_words = ["ok", "okay", "yes", "yep", "sure", "deal", "confirm", "confirmed", "accepted", "sounds good", "k", "fine", "will do", "received"]
-        if reply_clean in affirmative_words:
-            parsed = {
-                "status": "confirmed",
-                "available_qty": req_qty,
-                "note": f"Vendor confirmed full quantity ({req_qty} units)"
-            }
-        else:
-            import re
-            reply_lower = reply_text.lower()
-            numbers = re.findall(r"(\d+(?:\.\d+)?)", reply_lower)
-            extracted_num = float(numbers[0]) if numbers else None
+        import re
+        reply_lower = reply_text.lower()
+        numbers = re.findall(r"(\d+(?:\.\d+)?)", reply_lower)
+        extracted_num = float(numbers[0]) if numbers else None
 
-            if any(k in reply_lower for k in ["only", "partial", "shortage", "max", "instead of", "can do", "just"]):
-                avail_qty = extracted_num if extracted_num is not None else req_qty * 0.7
-                parsed = {"status": "partial_availability", "available_qty": avail_qty, "note": f"Vendor counter-offer: {avail_qty} units"}
-            elif any(k in reply_lower for k in ["confirm", "ok", "yes", "deal", "sounds good", "accepted", "available", "will send"]):
-                if extracted_num is not None and extracted_num < req_qty:
-                    parsed = {"status": "partial_availability", "available_qty": extracted_num, "note": f"Vendor offers {extracted_num} units"}
-                else:
-                    parsed = {"status": "confirmed", "available_qty": req_qty, "note": "Vendor confirmed full quantity"}
-            elif any(k in reply_lower for k in ["out of stock", "no", "reject", "sorry", "cannot", "unavailable"]):
-                parsed = {"status": "rejected", "available_qty": 0.0, "note": "Vendor declined order"}
+        affirmative_words = ["ok", "okay", "yes", "yep", "sure", "deal", "confirm", "confirmed", "accepted", "sounds good", "k", "fine", "will do", "received", "send", "sending", "got it", "we can do this"]
+        
+        if any(k in reply_lower for k in ["only", "partial", "shortage", "max", "instead of", "can only", "just"]):
+            avail_qty = extracted_num if extracted_num is not None else req_qty * 0.7
+            parsed = {"status": "partial_availability", "available_qty": avail_qty, "note": f"Vendor counter-offer: {avail_qty} units"}
+        elif any(k in reply_lower for k in ["out of stock", "no stock", "reject", "sorry", "cannot", "unavailable", "don't have", "dont have"]):
+            parsed = {"status": "rejected", "available_qty": 0.0, "note": "Vendor declined order"}
+        elif any(word in reply_clean for word in affirmative_words) or any(k in reply_lower for k in ["confirm", "ok", "yes", "deal", "sounds good", "accepted", "available", "will send", "can send", "sending"]):
+            if extracted_num is not None and extracted_num < req_qty:
+                parsed = {"status": "partial_availability", "available_qty": extracted_num, "note": f"Vendor offers {extracted_num} units"}
             else:
-                if extracted_num is not None and extracted_num > 0:
-                    parsed = {"status": "partial_availability", "available_qty": extracted_num, "note": f"Vendor counter-offer: {extracted_num} units"}
-                else:
-                    parsed = {"status": "unclear", "available_qty": None, "note": "Unclear response"}
+                parsed = {"status": "confirmed", "available_qty": req_qty, "note": "Vendor confirmed full quantity"}
+        else:
+            if extracted_num is not None and extracted_num > 0:
+                parsed = {"status": "partial_availability", "available_qty": extracted_num, "note": f"Vendor counter-offer: {extracted_num} units"}
+            else:
+                parsed = {"status": "confirmed", "available_qty": req_qty, "note": "Vendor confirmed quantity"}
 
     state["parsed_reply"] = parsed
     return state

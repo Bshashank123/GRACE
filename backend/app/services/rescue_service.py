@@ -126,7 +126,7 @@ def execute_rescue_action(db: Session, action_data: Dict[str, Any]) -> Dict[str,
     # Optional Discord notification
     if post_to_discord:
         try:
-            from ..discord_bot import send_discord_channel_message
+            from .procurement_service import send_discord_channel_message
             if action_type == "special":
                 discord_msg = (
                     f"🌿 **FOOD RESCUE SPECIAL ANNOUNCEMENT** 🍽️\n"

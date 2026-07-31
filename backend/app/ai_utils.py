@@ -35,7 +35,7 @@ def call_groq_ai(
         payload["response_format"] = {"type": "json_object"}
         
     try:
-        with httpx.Client(timeout=0.5) as client:
+        with httpx.Client(timeout=httpx.Timeout(3.0, connect=0.3)) as client:
             resp = client.post(url, json=payload, headers=headers)
             if resp.status_code == 200:
                 res_data = resp.json()
